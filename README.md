@@ -6,7 +6,7 @@ Bir programda bir şeyi bulamadığında kısayola basıp soruyorsun. İkinci bi
 
 ## Önce
 
-[Claude Code](https://claude.com/claude-code) kurulu olmalı ve giriş yapmış olmalısın. Claude masaüstü uygulamasının Code sekmesini kullandıysan o da olur, ilk seferde açılan pencereden bir kez giriş yapman gerekebilir. Ayrıca API anahtarı gerekmiyor.
+[Claude Code](https://claude.com/claude-code) kurulu olmalı ve giriş yapmış olmalısın. Claude Code ücretsiz Claude planında yok, Pro ya da üstü bir plan gerekiyor. Claude masaüstü uygulamasının Code sekmesini kullandıysan o da olur, ilk seferde açılan pencereden bir kez giriş yapman gerekebilir. Ayrıca API anahtarı gerekmiyor.
 
 ## Mac (macOS 14 ve üstü)
 
