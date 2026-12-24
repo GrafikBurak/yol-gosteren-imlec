@@ -18,7 +18,7 @@ using System.Windows.Forms;
 using Zaman = System.Windows.Forms.Timer;
 
 [assembly: AssemblyTitle("Yol Gösteren İmleç")]
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.5.1.0")]
 
 static class W32
 {
@@ -175,7 +175,37 @@ son: bu tıklamayla kullanıcının istediği iş bitiyorsa true, arkasından ba
         l.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe"));
         l.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Links\claude.exe"));
         foreach (string y in l) if (File.Exists(y)) return y;
-        return null;
+        return MasaustuYolu();
+    }
+
+    /// Claude masaüstü uygulamasının Code sekmesi için indirdiği claude.exe. Terminal sürümü yoksa en yenisi kullanılır.
+    static string MasaustuYolu()
+    {
+        List<string> kok = new List<string>();
+        kok.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Claude\claude-code"));
+        try { foreach (string p in Directory.GetDirectories(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages"), "Claude_*")) kok.Add(Path.Combine(p, @"LocalCache\Roaming\Claude\claude-code")); } catch (Exception) { }
+        string en = null; Version enS = null;
+        foreach (string k in kok)
+        {
+            try
+            {
+                foreach (string d in Directory.GetDirectories(k))
+                {
+                    Version v; if (!Version.TryParse(Path.GetFileName(d), out v) || (enS != null && v <= enS)) continue;
+                    string[] b = Directory.GetFiles(d, "claude.exe", SearchOption.AllDirectories);
+                    if (b.Length > 0) { en = b[0]; enS = v; }
+                }
+            }
+            catch (Exception) { }
+        }
+        return en;
+    }
+
+    /// Giriş komutunu yeni pencerede açar. Tam yolla çağırır, masaüstü uygulamasıyla gelen claude adıyla bulunmaz.
+    public static void GirisAc()
+    {
+        string y = Yol(); if (y == null) return;
+        Process.Start(new ProcessStartInfo("cmd.exe", "/k \"\"" + y + "\" auth login || \"" + y + "\"\"") { WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) });
     }
 
     /// 0 kurulu değil, 1 giriş yapılmamış, 2 hazır. Arka planda çağrılır.
@@ -221,7 +251,7 @@ son: bu tıklamayla kullanıcının istediği iş bitiyorsa true, arkasından ba
     static string Neden(string s)
     {
         string k = s.ToLowerInvariant();
-        if (k.Contains("/login") || k.Contains("not logged in") || k.Contains("authenticat")) return "Claude'a giriş yapılmamış. Komut İstemi'nde claude yaz, giriş yap, sonra yeniden sor.";
+        if (k.Contains("/login") || k.Contains("not logged in") || k.Contains("authenticat")) return "Claude'a giriş yapılmamış. Simgeye sağ tıkla, Kurulumu kontrol et'i seç, Giriş yap'a bas, sonra yeniden sor.";
         if (k.Contains("unknown option")) return "Claude Code eski kalmış. Komut İstemi'nde claude update yaz, sonra yeniden sor.";
         if (k.Contains("issue with the selected model")) return ModelYok;
         if (k.Contains("limit")) return "Claude kullanım sınırın dolmuş. Biraz sonra yeniden sor.";
@@ -645,7 +675,7 @@ class Tanitim : Form
         durum.Font = new Font("Segoe UI", 12 * o, GraphicsUnit.Pixel); durum.ForeColor = Color.FromArgb(170, 178, 190); durum.SetBounds((int)(16 * o), (int)(36 * o), (int)(296 * o), (int)(20 * o)); durum.Text = "Bakıyorum"; k.Controls.Add(durum);
         dugme.FlatStyle = FlatStyle.Flat; dugme.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 98); dugme.Font = new Font("Segoe UI", 12 * o, GraphicsUnit.Pixel); dugme.Visible = false;
         dugme.SetBounds((int)(320 * o), (int)(17 * o), (int)(130 * o), (int)(32 * o)); k.Controls.Add(dugme);
-        dugme.Click += delegate { try { if (hal == 0) Process.Start("https://claude.com/claude-code"); else Process.Start(new ProcessStartInfo("cmd.exe") { WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) }); } catch (Exception) { } };
+        dugme.Click += delegate { try { if (hal == 0) Process.Start("https://claude.com/claude-code"); else ClaudeOturumu.GirisAc(); } catch (Exception) { } };
         int x = 28; foreach (string t in new string[] { "Ctrl", "Alt", "G" }) { int w = t == "G" ? 44 : 64; Label l = Etiket(t, 14, FontStyle.Bold, Color.White, x, 204, w, 40, o); l.TextAlign = ContentAlignment.MiddleCenter; l.BackColor = Color.FromArgb(44, 51, 65); Controls.Add(l); x += w + 8; }
         Yaz("Üçüne birden bas ve sor.\nKapatmak için Esc.", 13, FontStyle.Regular, Color.White, x + 10, 204, 260, 42, o);
         Yaz("Sesle sormak için açılan Windows penceresinde mikrofona bas.", 12, FontStyle.Regular, Color.FromArgb(170, 178, 190), 27, 264, 470, 22, o);
@@ -661,8 +691,8 @@ class Tanitim : Form
     }
     void Goster(int d)
     {
-        hal = d; durum.Text = d == 2 ? "Kurulu ve girişi yapılmış" : d == 1 ? "Komut İstemi'nde claude yaz ve giriş yap." : "Kurulu değil. Önce bunu kurup giriş yap.";
-        durum.ForeColor = d == 2 ? Color.FromArgb(82, 210, 120) : Color.FromArgb(255, 196, 92); dugme.Visible = d != 2; dugme.Text = d == 1 ? "Komut İstemi" : "Kurulum sayfası";
+        hal = d; durum.Text = d == 2 ? "Kurulu ve girişi yapılmış" : d == 1 ? "Kurulu ama giriş yapılmamış." : "Kurulu değil. Önce bunu kurup giriş yap.";
+        durum.ForeColor = d == 2 ? Color.FromArgb(82, 210, 120) : Color.FromArgb(255, 196, 92); dugme.Visible = d != 2; dugme.Text = d == 1 ? "Giriş yap" : "Kurulum sayfası";
     }
 }
 
@@ -715,7 +745,7 @@ class Uygulama : Form
         }
         ToolStripMenuItem ac = new ToolStripMenuItem("Windows açılınca başlat") { Checked = AcilistaMi() }; ac.Click += delegate { AcilisDegis(); }; m.Items.Add(ac);
         m.Items.Add(new ToolStripSeparator()); m.Items.Add("Kurulumu kontrol et", null, delegate { Tanit(); });
-        m.Items.Add(new ToolStripMenuItem("Sürüm " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2)) { Enabled = false }); m.Items.Add("Çık", null, delegate { Rehber.Birak(); simge.Visible = false; Application.Exit(); });
+        m.Items.Add(new ToolStripMenuItem("Sürüm " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3)) { Enabled = false }); m.Items.Add("Çık", null, delegate { Rehber.Birak(); simge.Visible = false; Application.Exit(); });
         simge.ContextMenuStrip = m;
     }
     void Kaydet() { try { Directory.CreateDirectory(Path.GetDirectoryName(AyarYolu)); File.WriteAllLines(AyarYolu, new string[] { "sesli=" + (sesli ? 1 : 0), "model=" + Rehber.Model }); } catch (Exception) { } MenuKur(); }

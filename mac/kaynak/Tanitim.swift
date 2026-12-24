@@ -53,8 +53,7 @@ import AVFoundation
         var c = Satir(tamam: false, ad: "Claude Code", not: "Bakıyorum", dugme: nil)
         switch h.claude {
         case .hazir?: c = Satir(tamam: true, ad: "Claude Code", not: "Kurulu ve girişi yapılmış", dugme: nil)
-        case .girissiz?: c = Satir(tamam: false, ad: "Claude Code", not: "Terminal'de claude yaz ve giriş yap.", dugme: "Terminal'i aç") {
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")) }
+        case .girissiz?: c = Satir(tamam: false, ad: "Claude Code", not: "Kurulu ama giriş yapılmamış.", dugme: "Giriş yap") { ClaudeOturumu.girisAc() }
         case .yok?: c = Satir(tamam: false, ad: "Claude Code", not: "Kurulu değil. Önce bunu kurup giriş yap.", dugme: "Kurulum sayfası") { Self.adres("https://claude.com/claude-code") }
         case nil: break
         }

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Claude'un verdiği tek adım. `kutu` gönderilen görüntünün pikselleri: sol, üst, sağ, alt.
 struct Adim {
@@ -17,7 +17,7 @@ enum ClaudeHatasi: LocalizedError {
         case .cliYok: return "Claude Code bulunamadı. Önce onu kurup giriş yap."
         case .kapandi(let s):
             let k = s.lowercased()
-            if k.contains("/login") || k.contains("not logged in") || k.contains("authenticat") { return "Claude'a giriş yapılmamış. Terminal'de claude yaz, giriş yap, sonra yeniden sor." }
+            if k.contains("/login") || k.contains("not logged in") || k.contains("authenticat") { return "Claude'a giriş yapılmamış. Menüden \"Kurulumu kontrol et\"i seç, Giriş yap'a bas, sonra yeniden sor." }
             if k.contains("unknown option") { return "Claude Code eski kalmış. Terminal'de claude update yaz, sonra yeniden sor." }
             if k.contains("limit") { return "Claude kullanım sınırın dolmuş. Biraz sonra yeniden sor." }
             return "Claude cevap vermedi. " + s
@@ -53,7 +53,28 @@ final class ClaudeOturumu {
         var l = ["\(ev)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(ev)/.claude/local", "\(ev)/.npm-global/bin", "\(ev)/.volta/bin", "\(ev)/.bun/bin", "\(ev)/Library/pnpm"]
         let nvm = "\(ev)/.nvm/versions/node"
         l += ((try? fm.contentsOfDirectory(atPath: nvm)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }.map { "\(nvm)/\($0)/bin" }
-        return (l.map { $0 + "/claude" } + [UserDefaults.standard.string(forKey: "claudeYolu") ?? ""]).first { !$0.isEmpty && fm.isExecutableFile(atPath: $0) }
+        return (l.map { $0 + "/claude" } + [UserDefaults.standard.string(forKey: "claudeYolu") ?? ""]).first { !$0.isEmpty && fm.isExecutableFile(atPath: $0) } ?? masaustuYolu()
+    }
+
+    /// Claude masaüstü uygulaması Code sekmesi için kendi claude dosyasını indirir. Terminal sürümü yoksa en yenisi kullanılır.
+    /// Uygulama güncellendikçe yol değişir, o yüzden saklanmaz, her seferinde bakılır.
+    static func masaustuYolu() -> String? {
+        let fm = FileManager.default, kok = NSHomeDirectory() + "/Library/Application Support/Claude/claude-code", son = "/claude.app/Contents/MacOS/claude"
+        for s in ((try? fm.contentsOfDirectory(atPath: kok)) ?? []).filter({ $0.first?.isNumber == true }).sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
+            let v = "\(kok)/\(s)"
+            for y in [v + son] + ((try? fm.contentsOfDirectory(atPath: v)) ?? []).sorted().map({ "\(v)/\($0)" + son }) where fm.isExecutableFile(atPath: y) { return y }
+        }
+        return nil
+    }
+
+    /// Terminal'de giriş komutunu açar. Tam yolla çağırır, çünkü masaüstü uygulamasıyla gelen claude Terminal'de adıyla bulunmaz.
+    static func girisAc() {
+        guard let y = cliYolu() else { return }
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("claude-giris.command")
+        let t = "'" + y.replacingOccurrences(of: "'", with: "'\\''") + "'", k = "#!/bin/zsh\nclear\n\(t) auth login || \(t)\n"   // eski sürümde auth yok, düz claude da giriş ister
+        guard (try? k.write(to: f, atomically: true, encoding: .utf8)) != nil else { return }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: f.path)
+        NSWorkspace.shared.open(f)
     }
 
     enum Durum { case yok, girissiz, hazir }
